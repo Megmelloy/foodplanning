@@ -76,6 +76,7 @@ export function CuisineSwipeDeck({
         <>
           <div className="mt-4 overflow-hidden rounded-[1.5rem] p-2">
             <div
+              key={cuisine}
               role="group"
               aria-label={`${cuisine} preference`}
               aria-describedby="swipe-help swipe-keys"
