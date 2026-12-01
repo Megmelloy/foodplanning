@@ -18,6 +18,10 @@ Open http://localhost:3000. No API key is needed for social dining.
 
 Table Sync's Small Group flow has three steps, shown in a progress bar:
 
+Use **See a sample plan** in the hero to skip setup and preview a clearly
+labeled three-person example. **Start your own plan** clears the sample and
+returns to a blank planner.
+
 1. **Where & when**: the organizer enters a public city, neighborhood, or ZIP
    code and one dinner date and time. The time must be in the future and
    within the next 365 days.

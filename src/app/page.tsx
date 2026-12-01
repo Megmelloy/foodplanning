@@ -70,6 +70,16 @@ function hasCompletedTastes(person: PersonDraft) {
   return person.reviewed.length === cuisines.length;
 }
 
+function demoDinnerDate() {
+  const date = new Date();
+  date.setDate(date.getDate() + 7);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 function StepHeading({
   number,
   id,
@@ -112,6 +122,7 @@ export default function Home() {
   const [plan, setPlan] = useState<DiningPlan | null>(null);
   const [error, setError] = useState("");
   const [finalChoice, setFinalChoice] = useState<Cuisine | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
 
   const activeIndex = Math.max(
     0,
@@ -166,8 +177,75 @@ export default function Home() {
   function clearPlan() {
     setPlan(null);
     setFinalChoice(null);
+    setIsDemo(false);
     setError("");
     setErrorField(null);
+  }
+
+  function loadDemoGroup() {
+    const demoPeople: PersonDraft[] = [
+      {
+        ...newPerson(1),
+        reviewed: [...cuisines],
+        liked: ["Italian", "Mexican"],
+        avoided: ["American"],
+        dietaryNeeds: ["Vegetarian"],
+        notes: "Outdoor seating",
+      },
+      {
+        ...newPerson(2),
+        reviewed: [...cuisines],
+        liked: ["Italian", "Japanese"],
+        avoided: ["Thai"],
+        budget: "$",
+        dietaryNeeds: ["Gluten-free"],
+      },
+      {
+        ...newPerson(3),
+        reviewed: [...cuisines],
+        liked: ["Mexican", "Thai"],
+        avoided: ["Chinese"],
+        dietaryNeeds: ["Vegan"],
+      },
+    ];
+    const demoArea = "Capitol Hill, Seattle";
+    const demoSchedule = { date: demoDinnerDate(), time: "19:00" };
+    const input = parseDiningInput({
+      area: demoArea,
+      schedule: demoSchedule,
+      participants: demoPeople,
+    });
+
+    if (!input) {
+      setError("The sample group could not be loaded. Please try again.");
+      return;
+    }
+
+    setArea(demoArea);
+    setDate(demoSchedule.date);
+    setTime(demoSchedule.time);
+    setDetailsReady(true);
+    setPeople(demoPeople);
+    setNextId(4);
+    setActiveId(1);
+    setPlan(createDiningPlan(input));
+    setFinalChoice(null);
+    setIsDemo(true);
+    showStep(3);
+  }
+
+  function startOwnPlan() {
+    setArea("");
+    setDate("");
+    setTime("19:00");
+    setDetailsReady(false);
+    setPeople([newPerson(1)]);
+    setNextId(2);
+    setActiveId(1);
+    setPlan(null);
+    setFinalChoice(null);
+    setIsDemo(false);
+    showStep(1);
   }
 
   function updatePerson(id: number, changes: Partial<Omit<PersonDraft, "id">>) {
@@ -267,8 +345,8 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-cream text-ink">
       <header className="sticky top-0 z-20 border-b border-ink/10 bg-cream/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <p className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-4 sm:px-5">
+          <p className="flex shrink-0 items-center gap-2.5 whitespace-nowrap font-display text-xl font-bold tracking-tight">
             <span
               aria-hidden
               className="grid h-9 w-9 place-items-center rounded-xl bg-tomato text-white"
@@ -286,8 +364,10 @@ export default function Home() {
             </span>
             Table Sync
           </p>
-          <span className="rounded-full bg-herb/10 px-3 py-1.5 text-xs font-semibold text-herb">
-            Small group · up to {maxParticipants}
+          <span className="whitespace-nowrap rounded-full bg-herb/10 px-2.5 py-1.5 text-xs font-semibold text-herb sm:px-3">
+            <span className="hidden sm:inline">Small group · up to </span>
+            <span className="sm:hidden">Up to </span>
+            {maxParticipants}
           </span>
         </div>
       </header>
@@ -315,6 +395,35 @@ export default function Home() {
                 shortlist that respects all of them, and choose dinner in
                 minutes.
               </p>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {isDemo ? (
+                  <>
+                    <span className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-saffron">
+                      Sample group · 3 people
+                    </span>
+                    <button
+                      type="button"
+                      onClick={startOwnPlan}
+                      className="rounded-full border border-white/25 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10"
+                    >
+                      Start your own plan
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={loadDemoGroup}
+                      className="inline-flex items-center gap-2 rounded-full bg-saffron px-5 py-3 font-semibold text-ink shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-white"
+                    >
+                      <span aria-hidden>✦</span> See a sample plan
+                    </button>
+                    <span className="text-sm text-white/65">
+                      A ready-to-click group, no setup needed
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
             <div aria-hidden className="hidden grid-cols-4 gap-3 md:grid">
               {cuisines.map((cuisine, index) => (
@@ -347,16 +456,17 @@ export default function Home() {
                     type="button"
                     disabled={current || !reachable}
                     aria-current={current ? "step" : undefined}
+                    aria-label={`Step ${item.number}: ${item.label}`}
                     onClick={() => showStep(item.number)}
-                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition disabled:cursor-default ${current ? "bg-ink text-white" : reachable ? "hover:bg-cream" : "opacity-45"}`}
+                    className={`flex w-full min-w-0 items-center gap-2 rounded-2xl px-2 py-3 text-left transition disabled:cursor-default sm:gap-3 sm:px-3 ${current ? "bg-ink text-white" : reachable ? "hover:bg-cream" : "opacity-45"}`}
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${current ? "bg-saffron text-ink" : done ? "bg-herb text-white" : "bg-ink/10"}`}
                     >
                       {done && !current ? "✓" : item.number}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">
+                    <span className="min-w-0 max-[380px]:hidden">
+                      <span className="block truncate text-sm font-semibold">
                         {item.label}
                       </span>
                       <span className="hidden text-xs opacity-65 sm:block">
@@ -376,7 +486,7 @@ export default function Home() {
               <form
                 onSubmit={continueFromDetails}
                 noValidate
-                className={card}
+                className={`${card} step-panel`}
                 aria-labelledby="where-heading"
               >
                 <StepHeading
@@ -522,7 +632,10 @@ export default function Home() {
             )}
 
             {step === 2 && activePerson && (
-              <section className={card} aria-labelledby="tastes-heading">
+              <section
+                className={`${card} step-panel`}
+                aria-labelledby="tastes-heading"
+              >
                 <StepHeading
                   number={2}
                   id="tastes-heading"
@@ -780,7 +893,7 @@ export default function Home() {
             )}
 
             {step === 3 && plan && (
-              <div className="space-y-6">
+              <div className="step-panel space-y-6">
                 <section className={card} aria-labelledby="shortlist-heading">
                   <StepHeading
                     number={3}
@@ -788,6 +901,12 @@ export default function Home() {
                     title="Your shortlist"
                     description={`${formatSchedule(plan.schedule)} in ${plan.area}. Ranked by favorites for ${plan.groupSize} people; anything someone skipped is already gone.`}
                   />
+                  {isDemo && (
+                    <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-saffron/20 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-ink">
+                      <span aria-hidden>✦</span> Sample data · edit or start
+                      your own plan
+                    </p>
+                  )}
                   {plan.options.length === 0 ? (
                     <div
                       role="status"
@@ -812,71 +931,102 @@ export default function Home() {
                       </button>
                     </div>
                   ) : (
-                    <ol className="grid gap-4 md:grid-cols-3">
+                    <ol className="grid gap-4 md:grid-cols-2">
                       {plan.options.map((option, index) => {
                         const top = index === 0;
+                        const tiedAtTop =
+                          top && plan.options[1]?.loves === option.loves;
                         return (
                           <li
                             key={option.cuisine}
-                            className={`flex flex-col rounded-[1.5rem] border p-5 ${top ? "border-ink bg-ink text-white" : "border-ink/10 bg-cream/60"}`}
+                            className={`shortlist-option rounded-[1.5rem] border p-5 ${top ? "border-ink bg-gradient-to-br from-ink via-ink to-herb text-white shadow-xl shadow-ink/15 md:col-span-2 md:p-7" : "border-ink/10 bg-cream/60"}`}
+                            style={{ animationDelay: `${index * 90}ms` }}
                           >
-                            <div className="flex items-start justify-between">
-                              <span aria-hidden className="text-4xl">
-                                {cuisineIcons[option.cuisine]}
-                              </span>
-                              <span
-                                className={`rounded-full px-2.5 py-1 text-xs font-bold ${top ? "bg-saffron text-ink" : "bg-white text-ink/70"}`}
-                              >
-                                {top ? "Top match" : `#${index + 1}`}
-                              </span>
-                            </div>
-                            <h3 className="mt-4 font-display text-2xl font-semibold">
-                              {option.cuisine}
-                            </h3>
-                            <p
-                              className={`mt-1 text-sm ${top ? "text-white/75" : "text-ink/60"}`}
-                            >
-                              {option.loves
-                                ? `${option.loves} of ${plan.groupSize} love it`
-                                : "No one's favorite, no one skipped it"}
-                            </p>
                             <div
-                              aria-hidden
-                              className={`mt-3 h-2 overflow-hidden rounded-full ${top ? "bg-white/20" : "bg-ink/10"}`}
+                              className={
+                                top
+                                  ? "grid h-full gap-6 md:grid-cols-[1fr_0.8fr] md:items-center"
+                                  : "flex h-full flex-col"
+                              }
                             >
+                              <div>
+                                <div className="flex items-start justify-between">
+                                  <span
+                                    aria-hidden
+                                    className={top ? "text-6xl" : "text-4xl"}
+                                  >
+                                    {cuisineIcons[option.cuisine]}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${top ? "bg-saffron text-ink" : "bg-white text-ink/70"}`}
+                                  >
+                                    {top
+                                      ? tiedAtTop
+                                        ? "Top rank · tied"
+                                        : "Most loved"
+                                      : `#${index + 1}`}
+                                  </span>
+                                </div>
+                                <h3
+                                  className={`mt-4 font-display font-semibold ${top ? "text-3xl sm:text-4xl" : "text-2xl"}`}
+                                >
+                                  {option.cuisine}
+                                </h3>
+                                <p
+                                  className={`mt-1 text-sm ${top ? "text-white/75" : "text-ink/60"}`}
+                                >
+                                  {option.loves
+                                    ? `${option.loves} of ${plan.groupSize} love it`
+                                    : "No one's favorite, no one skipped it"}
+                                </p>
+                                <div
+                                  aria-hidden
+                                  className={`mt-3 h-2 overflow-hidden rounded-full ${top ? "bg-white/20" : "bg-ink/10"}`}
+                                >
+                                  <div
+                                    className={`h-full rounded-full ${top ? "bg-saffron" : "bg-herb"}`}
+                                    style={{
+                                      width: `${(option.loves / plan.groupSize) * 100}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
                               <div
-                                className={`h-full rounded-full ${top ? "bg-saffron" : "bg-herb"}`}
-                                style={{
-                                  width: `${(option.loves / plan.groupSize) * 100}%`,
-                                }}
-                              />
+                                className={
+                                  top
+                                    ? "flex flex-col justify-center"
+                                    : "mt-auto flex flex-col"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  disabled={!organizerActive}
+                                  aria-pressed={finalChoice === option.cuisine}
+                                  onClick={() => {
+                                    if (organizerActive)
+                                      setFinalChoice(option.cuisine);
+                                  }}
+                                  className={`rounded-xl px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${top ? "bg-saffron text-ink hover:bg-white" : "bg-ink text-white"}`}
+                                >
+                                  {finalChoice === option.cuisine
+                                    ? `Chosen: ${option.cuisine}`
+                                    : `Choose ${option.cuisine}`}
+                                </button>
+                                <a
+                                  href={option.mapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`mt-4 text-sm font-semibold underline underline-offset-4 ${top ? "text-white" : ""}`}
+                                >
+                                  Browse places on Maps{" "}
+                                  <span aria-hidden>↗</span>
+                                  <span className="sr-only">
+                                    {" "}
+                                    (opens in a new tab)
+                                  </span>
+                                </a>
+                              </div>
                             </div>
-                            <button
-                              type="button"
-                              disabled={!organizerActive}
-                              aria-pressed={finalChoice === option.cuisine}
-                              onClick={() => {
-                                if (organizerActive)
-                                  setFinalChoice(option.cuisine);
-                              }}
-                              className={`mt-4 rounded-xl px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${top ? "bg-saffron text-ink" : "bg-ink text-white"}`}
-                            >
-                              {finalChoice === option.cuisine
-                                ? `Chosen: ${option.cuisine}`
-                                : `Choose ${option.cuisine}`}
-                            </button>
-                            <a
-                              href={option.mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-auto pt-5 text-sm font-semibold underline underline-offset-4"
-                            >
-                              Browse places on Maps <span aria-hidden>↗</span>
-                              <span className="sr-only">
-                                {" "}
-                                (opens in a new tab)
-                              </span>
-                            </a>
                           </li>
                         );
                       })}
@@ -910,7 +1060,7 @@ export default function Home() {
                 {finalOption && (
                   <section
                     role="status"
-                    className="relative overflow-hidden rounded-[2rem] bg-herb p-8 text-white sm:p-10"
+                    className="final-reveal relative overflow-hidden rounded-[2rem] bg-herb p-8 text-white sm:p-10"
                   >
                     <div
                       aria-hidden
@@ -979,9 +1129,16 @@ export default function Home() {
             className="space-y-4 lg:sticky lg:top-24"
           >
             <div className="rounded-[2rem] border border-ink/10 bg-white p-6 shadow-[0_24px_60px_-42px_rgba(28,25,23,0.55)]">
-              <h2 className="font-display text-xl font-semibold">
-                Group snapshot
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-semibold">
+                  Group snapshot
+                </h2>
+                {isDemo && (
+                  <span className="rounded-full bg-saffron/25 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink">
+                    Demo
+                  </span>
+                )}
+              </div>
               <dl className="mt-4 space-y-3 text-sm">
                 {[
                   ["Area", area.trim() || "Not set yet"],
